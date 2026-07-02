@@ -33,7 +33,7 @@ const fetchOfertas = async () => {
       params: {
         page: currentPage.value,
         per_page: perPage.value,
-        consecutive: filtros.value.consecutive,
+        consecutivo: filtros.value.consecutive,
         objeto: filtros.value.objeto,
         descripcion: filtros.value.descripcion,
       },
@@ -84,6 +84,11 @@ const limpiarFiltros = () => {
 const exportarExcel = async () => {
   try {
     const response = await api.get('/ofertas/export', {
+      params: {
+        consecutivo: filtros.value.consecutive,
+        objeto: filtros.value.objeto,
+        descripcion: filtros.value.descripcion,
+      },
       responseType: 'blob',
     })
     const url = window.URL.createObjectURL(new Blob([response.data]))
@@ -107,10 +112,29 @@ const nuevaOferta = () => {
   router.push('/ofertas/crear')
 }
 
+const cancelando = ref<number | null>(null)
+
+const cancelarOferta = async (id: number) => {
+  if (!confirm('¿Deseas cancelar esta oferta? El estado cambiara a Cancelada.')) return
+  cancelando.value = id
+  try {
+    await api.put(`/ofertas/${id}/cancelar`)
+    await fetchOfertas()
+  } catch {
+    error.value = 'No se pudo cancelar la oferta. Intenta de nuevo.'
+  } finally {
+    cancelando.value = null
+  }
+}
+
 const estadoConfig: Record<string, { label: string; class: string }> = {
   Activa: { label: 'Activa', class: 'badge-success' },
+  activa: { label: 'Activa', class: 'badge-success' },
+  activo: { label: 'Activa', class: 'badge-success' },
   Cerrada: { label: 'Cerrada', class: 'badge-default' },
+  cerrada: { label: 'Cerrada', class: 'badge-default' },
   Cancelada: { label: 'Cancelada', class: 'badge-destructive' },
+  cancelada: { label: 'Cancelada', class: 'badge-destructive' },
 }
 
 const formatearFecha = (fecha: string) => {
@@ -319,15 +343,26 @@ onMounted(() => {
                 </span>
               </td>
               <td class="text-right" @click.stop>
-                <button 
-                  class="btn btn-ghost btn-sm"
-                  @click="verDetalle(oferta.id)"
-                >
-                  Ver
-                  <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
-                  </svg>
-                </button>
+                <div class="flex items-center justify-end gap-1">
+                  <button 
+                    class="btn btn-ghost btn-sm"
+                    @click="verDetalle(oferta.id)"
+                  >
+                    Ver
+                    <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
+                    </svg>
+                  </button>
+                  <button
+                    v-if="oferta.estado === 'Activa' || oferta.estado === 'activa' || oferta.estado === 'activo'"
+                    class="btn btn-ghost btn-sm text-destructive hover:text-destructive"
+                    :disabled="cancelando === oferta.id"
+                    @click="cancelarOferta(oferta.id)"
+                  >
+                    <div v-if="cancelando === oferta.id" class="spinner w-3 h-3"></div>
+                    <template v-else>Cancelar</template>
+                  </button>
+                </div>
               </td>
             </tr>
           </tbody>
@@ -343,7 +378,7 @@ onMounted(() => {
         <p class="empty-state-description">
           {{ filtros.consecutive || filtros.objeto || filtros.descripcion 
             ? 'No se encontraron ofertas con los filtros seleccionados.' 
-            : 'Comienza creando tu primera oferta de licitação.' }}
+            : 'Comienza creando tu primera oferta de licitación.' }}
         </p>
         <button v-if="!(filtros.consecutive || filtros.objeto || filtros.descripcion)" class="btn btn-primary mt-4" @click="nuevaOferta">
           Crear Oferta

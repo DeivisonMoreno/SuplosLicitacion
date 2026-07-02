@@ -11,15 +11,6 @@ const props = defineProps<{
 
 const router = useRouter()
 
-interface Actividad {
-  id: number
-  codigo_producto: string
-  producto: string
-  segmento: string
-  familia: string
-  clase: string
-}
-
 interface Documento {
   id: number
   titulo: string
@@ -28,8 +19,6 @@ interface Documento {
   creado_en: string
 }
 
-const actividades = ref<Actividad[]>([])
-const cargandoActividades = ref(false)
 const documentos = ref<Documento[]>([])
 const showModal = ref(false)
 const guardando = ref(false)
@@ -57,20 +46,28 @@ const maxDescripcion = 400
 const objetoLength = computed(() => form.value.objeto.length)
 const descripcionLength = computed(() => form.value.descripcion.length)
 
-const buscarActividad = ref('')
-const actividadesFiltradas = computed(() => {
-  if (!buscarActividad.value) return actividades.value.slice(0, 50)
-  const q = buscarActividad.value.toLowerCase()
-  return actividades.value
-    .filter(a =>
-      a.codigo_producto.toLowerCase().includes(q) ||
-      a.producto.toLowerCase().includes(q) ||
-      a.segmento.toLowerCase().includes(q)
-    )
-    .slice(0, 50)
-})
+// === Selector en cascada UNSPSC ===
+interface Segmento { codigo_segmento: number; segmento: string }
+interface Familia { codigo_familia: number; familia: string }
+interface Clase { codigo_clase: number; clase: string }
+interface Producto { id: number; codigo_producto: number; producto: string }
 
-const selectAbierto = ref(false)
+const segmentos = ref<Segmento[]>([])
+const familias = ref<Familia[]>([])
+const clases = ref<Clase[]>([])
+const productos = ref<Producto[]>([])
+
+const segmentoSelected = ref<number | null>(null)
+const familiaSelected = ref<number | null>(null)
+const claseSelected = ref<number | null>(null)
+
+const cargandoSegmentos = ref(false)
+const cargandoFamilias = ref(false)
+const cargandoClases = ref(false)
+const cargandoProductos = ref(false)
+
+const ofertaCreadaId = ref<number | null>(null)
+const effectiveOfertaId = computed(() => ofertaCreadaId.value ?? props.ofertaId ?? null)
 
 const validar = (): boolean => {
   const e: Record<string, string> = {}
@@ -107,7 +104,7 @@ const validar = (): boolean => {
     }
   }
 
-  if (props.isEdit && documentos.value.length === 0) {
+  if ((props.isEdit || ofertaCreadaId.value) && documentos.value.length === 0) {
     e.documentos = 'Debes adjuntar al menos un documento'
   }
 
@@ -117,15 +114,66 @@ const validar = (): boolean => {
 
 const formValido = computed(() => validar())
 
-const cargarActividades = async () => {
-  cargandoActividades.value = true
+const cargarSegmentos = async () => {
+  cargandoSegmentos.value = true
   try {
-    const response = await api.get('/actividades')
-    actividades.value = response.data
+    const res = await api.get('/actividades/segmentos')
+    segmentos.value = res.data
   } catch {
-    error.value = 'Error al cargar las actividades.'
+    error.value = 'Error al cargar los segmentos UNSPSC.'
   } finally {
-    cargandoActividades.value = false
+    cargandoSegmentos.value = false
+  }
+}
+
+const onSegmentoChange = async () => {
+  familias.value = []
+  clases.value = []
+  productos.value = []
+  familiaSelected.value = null
+  claseSelected.value = null
+  form.value.actividad_id = null
+  if (segmentoSelected.value === null) return
+  cargandoFamilias.value = true
+  try {
+    const res = await api.get('/actividades/familias', { params: { codigo_segmento: segmentoSelected.value } })
+    familias.value = res.data
+  } catch {
+    error.value = 'Error al cargar las familias.'
+  } finally {
+    cargandoFamilias.value = false
+  }
+}
+
+const onFamiliaChange = async () => {
+  clases.value = []
+  productos.value = []
+  claseSelected.value = null
+  form.value.actividad_id = null
+  if (familiaSelected.value === null) return
+  cargandoClases.value = true
+  try {
+    const res = await api.get('/actividades/clases', { params: { codigo_familia: familiaSelected.value } })
+    clases.value = res.data
+  } catch {
+    error.value = 'Error al cargar las clases.'
+  } finally {
+    cargandoClases.value = false
+  }
+}
+
+const onClaseChange = async () => {
+  productos.value = []
+  form.value.actividad_id = null
+  if (claseSelected.value === null) return
+  cargandoProductos.value = true
+  try {
+    const res = await api.get('/actividades/productos', { params: { codigo_clase: claseSelected.value } })
+    productos.value = res.data
+  } catch {
+    error.value = 'Error al cargar los productos.'
+  } finally {
+    cargandoProductos.value = false
   }
 }
 
@@ -147,8 +195,17 @@ const cargarOferta = async () => {
     if (data.documentos) {
       documentos.value = data.documentos
     }
+    // Precargar selects en cascada desde la actividad existente
     if (data.actividad) {
-      buscarActividad.value = `${data.actividad.codigo_producto} - ${data.actividad.producto}`
+      segmentoSelected.value = data.actividad.codigo_segmento
+      const resFam = await api.get('/actividades/familias', { params: { codigo_segmento: segmentoSelected.value } })
+      familias.value = resFam.data
+      familiaSelected.value = data.actividad.codigo_familia
+      const resCla = await api.get('/actividades/clases', { params: { codigo_familia: familiaSelected.value } })
+      clases.value = resCla.data
+      claseSelected.value = data.actividad.codigo_clase
+      const resPro = await api.get('/actividades/productos', { params: { codigo_clase: claseSelected.value } })
+      productos.value = resPro.data
     }
   } catch {
     error.value = 'Error al cargar la oferta.'
@@ -167,8 +224,10 @@ const guardar = async () => {
       await api.put(`/ofertas/${props.ofertaId}`, payload)
       exito.value = 'Oferta actualizada correctamente'
     } else {
-      await api.post('/ofertas', payload)
+      const response = await api.post('/ofertas', payload)
       exito.value = 'Oferta creada correctamente'
+      ofertaCreadaId.value = response.data.id
+      return
     }
     setTimeout(() => router.push('/'), 1500)
   } catch (err) {
@@ -181,8 +240,9 @@ const guardar = async () => {
 
 const onDocumentoAgregado = () => {
   showModal.value = false
-  if (props.isEdit && props.ofertaId) {
-    api.get(`/ofertas/${props.ofertaId}`).then((response) => {
+  const oid = effectiveOfertaId.value
+  if (oid) {
+    api.get(`/ofertas/${oid}`).then((response) => {
       if (response.data.documentos) {
         documentos.value = response.data.documentos
       }
@@ -190,18 +250,8 @@ const onDocumentoAgregado = () => {
   }
 }
 
-const seleccionarActividad = (act: Actividad) => {
-  form.value.actividad_id = act.id
-  buscarActividad.value = `${act.codigo_producto} - ${act.producto}`
-  selectAbierto.value = false
-}
-
-const cerrarSelect = () => {
-  setTimeout(() => { selectAbierto.value = false }, 150)
-}
-
 onMounted(() => {
-  cargarActividades()
+  cargarSegmentos()
   cargarOferta()
 })
 
@@ -230,7 +280,7 @@ watch(() => props.ofertaId, (newId, oldId) => {
         {{ isEdit ? 'Editar Oferta' : 'Nueva Oferta' }}
       </h1>
       <p class="text-foreground-muted text-sm mt-1">
-        {{ isEdit ? 'Modifica los datos de la licitação' : 'Completa la información para crear una nova licitação' }}
+        {{ isEdit ? 'Modifica los datos de la licitación' : 'Completa la información para crear una nueva licitación' }}
       </p>
     </div>
 
@@ -288,7 +338,7 @@ watch(() => props.ofertaId, (newId, oldId) => {
               class="input"
               :class="{ 'input-error': errores.objeto }"
               maxlength="150"
-              placeholder="Describe brevemente el objeto de la licitação"
+              placeholder="Describe brevemente el objeto de la licitación"
             />
             <div class="flex justify-between mt-1.5">
               <span v-if="errores.objeto" class="text-xs text-destructive">{{ errores.objeto }}</span>
@@ -306,7 +356,7 @@ watch(() => props.ofertaId, (newId, oldId) => {
               :class="{ 'input-error': errores.descripcion }"
               rows="4"
               maxlength="400"
-              placeholder="Describe el alcance, especificaciones y requisitos de la licitação"
+              placeholder="Describe el alcance, especificaciones y requisitos de la licitación"
             ></textarea>
             <div class="flex justify-between mt-1.5">
               <span v-if="errores.descripcion" class="text-xs text-destructive">{{ errores.descripcion }}</span>
@@ -314,7 +364,7 @@ watch(() => props.ofertaId, (newId, oldId) => {
             </div>
           </div>
 
-          <!-- Row: Moneda, Presupuesto, Actividad -->
+          <!-- Row: Moneda, Presupuesto -->
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
             <div>
               <label class="label label-required" for="moneda">Moneda</label>
@@ -347,52 +397,85 @@ watch(() => props.ofertaId, (newId, oldId) => {
             </div>
           </div>
 
-          <!-- Actividad UNSPSC -->
+          <!-- Actividad UNSPSC (selector en cascada) -->
           <div>
             <label class="label label-required">Actividad UNSPSC</label>
-            <div class="relative">
-              <input
-                v-model="buscarActividad"
-                type="text"
-                class="input pr-10"
-                :class="{ 'input-error': errores.actividad_id }"
-                :disabled="cargandoActividades"
-                placeholder="Busca por código o nombre..."
-                @focus="selectAbierto = true"
-                @blur="cerrarSelect"
-              />
-              <svg class="absolute right-3 top-1/2 -translate-y-1/2 w-5 h-5 text-foreground-subtle pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-              </svg>
-
-              <!-- Dropdown -->
-              <div 
-                v-if="selectAbierto && !cargandoActividades"
-                class="absolute z-100 w-full mt-1 bg-[rgba(15,23,42,0.98)] border border-[rgba(255,255,255,0.1)] rounded-lg shadow-lg max-h-64 overflow-y-auto"
-              >
-                <div
-                  v-for="act in actividadesFiltradas"
-                  :key="act.id"
-                  class="px-3 py-2.5 cursor-pointer hover:bg-white/5 transition-colors border-b border-[rgba(255,255,255,0.04)] last:border-0"
-                  :class="{ 'bg-brand-500/10': form.actividad_id === act.id }"
-                  @mousedown.prevent="seleccionarActividad(act)"
+            <p class="text-xs text-foreground-subtle mb-3">Selecciona en orden: segmento, familia, clase y producto.</p>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <!-- Segmento -->
+              <div>
+                <label class="label label-required" for="segmento">Segmento</label>
+                <select
+                  id="segmento"
+                  v-model="segmentoSelected"
+                  class="input select"
+                  :class="{ 'input-error': errores.actividad_id }"
+                  :disabled="cargandoSegmentos"
+                  @change="onSegmentoChange"
                 >
-                  <div class="flex items-start gap-2">
-                    <span class="font-mono text-xs text-brand-400 bg-brand-500/10 px-1.5 py-0.5 rounded shrink-0">{{ act.codigo_producto }}</span>
-                    <span class="text-sm text-foreground">{{ act.producto }}</span>
-                  </div>
-                  <p class="text-xs text-foreground-subtle mt-1 pl-[calc(0.5rem+2px)]">{{ act.segmento }} › {{ act.familia }}</p>
-                </div>
-                <div v-if="actividadesFiltradas.length === 0" class="px-3 py-4 text-center text-sm text-foreground-muted">
-                  No se encontraron resultados
-                </div>
+                  <option :value="null" disabled>Selecciona un segmento...</option>
+                  <option v-for="s in segmentos" :key="s.codigo_segmento" :value="s.codigo_segmento">
+                    {{ s.codigo_segmento }} - {{ s.segmento }}
+                  </option>
+                </select>
+                <div v-if="cargandoSegmentos" class="mt-1.5"><div class="spinner w-4 h-4"></div></div>
               </div>
 
-              <div v-if="cargandoActividades" class="absolute right-3 top-1/2 -translate-y-1/2">
-                <div class="spinner w-4 h-4"></div>
+              <!-- Familia -->
+              <div>
+                <label class="label" :class="{ 'label-required': segmentoSelected !== null }" for="familia">Familia</label>
+                <select
+                  id="familia"
+                  v-model="familiaSelected"
+                  class="input select"
+                  :disabled="familias.length === 0 || cargandoFamilias"
+                  @change="onFamiliaChange"
+                >
+                  <option :value="null" disabled>Selecciona una familia...</option>
+                  <option v-for="f in familias" :key="f.codigo_familia" :value="f.codigo_familia">
+                    {{ f.codigo_familia }} - {{ f.familia }}
+                  </option>
+                </select>
+                <div v-if="cargandoFamilias" class="mt-1.5"><div class="spinner w-4 h-4"></div></div>
+              </div>
+
+              <!-- Clase -->
+              <div>
+                <label class="label" :class="{ 'label-required': familiaSelected !== null }" for="clase">Clase</label>
+                <select
+                  id="clase"
+                  v-model="claseSelected"
+                  class="input select"
+                  :disabled="clases.length === 0 || cargandoClases"
+                  @change="onClaseChange"
+                >
+                  <option :value="null" disabled>Selecciona una clase...</option>
+                  <option v-for="c in clases" :key="c.codigo_clase" :value="c.codigo_clase">
+                    {{ c.codigo_clase }} - {{ c.clase }}
+                  </option>
+                </select>
+                <div v-if="cargandoClases" class="mt-1.5"><div class="spinner w-4 h-4"></div></div>
+              </div>
+
+              <!-- Producto -->
+              <div>
+                <label class="label" :class="{ 'label-required': claseSelected !== null }" for="producto">Producto</label>
+                <select
+                  id="producto"
+                  v-model="form.actividad_id"
+                  class="input select"
+                  :class="{ 'input-error': errores.actividad_id }"
+                  :disabled="productos.length === 0 || cargandoProductos"
+                >
+                  <option :value="null" disabled>Selecciona un producto...</option>
+                  <option v-for="p in productos" :key="p.id" :value="p.id">
+                    {{ p.codigo_producto }} - {{ p.producto }}
+                  </option>
+                </select>
+                <div v-if="cargandoProductos" class="mt-1.5"><div class="spinner w-4 h-4"></div></div>
               </div>
             </div>
-            <span v-if="errores.actividad_id" class="text-xs text-destructive mt-1.5 block">{{ errores.actividad_id }}</span>
+            <span v-if="errores.actividad_id" class="text-xs text-destructive mt-2 block">{{ errores.actividad_id }}</span>
           </div>
         </div>
       </div>
@@ -405,7 +488,7 @@ watch(() => props.ofertaId, (newId, oldId) => {
           </div>
           <div>
             <h2 class="font-semibold text-foreground">Cronograma</h2>
-            <p class="text-sm text-foreground-muted">Fechas y horarios de la licitação</p>
+            <p class="text-sm text-foreground-muted">Fechas y horarios de la licitación</p>
           </div>
         </div>
 
@@ -462,8 +545,8 @@ watch(() => props.ofertaId, (newId, oldId) => {
         </div>
       </div>
 
-      <!-- Step 3: Documents (Edit mode only) -->
-      <div v-if="isEdit" class="card mb-6">
+      <!-- Step 3: Documents -->
+      <div v-if="isEdit || ofertaCreadaId" class="card mb-6">
         <div class="flex items-center justify-between p-5 border-b border-[rgba(255,255,255,0.08)]">
           <div class="flex items-center gap-4">
             <div class="w-8 h-8 rounded-full bg-secondary/10 border border-secondary/20 flex items-center justify-center">
@@ -528,8 +611,8 @@ watch(() => props.ofertaId, (newId, oldId) => {
     </template>
 
     <DocumentoModal
-      v-if="isEdit && ofertaId"
-      :oferta-id="ofertaId"
+      v-if="effectiveOfertaId"
+      :oferta-id="effectiveOfertaId"
       :show="showModal"
       @documento-agregado="onDocumentoAgregado"
       @close="showModal = false"

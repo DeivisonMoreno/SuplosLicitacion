@@ -1,6 +1,3 @@
--- Script SQL para MySQL Workbench 8.0
--- Base de datos: suplos_licitaciones
--- Generado automaticamente
 SET NAMES utf8mb4;
 SET FOREIGN_KEY_CHECKS = 0;
 
@@ -49125,26 +49122,3 @@ INSERT INTO actividades (codigo_segmento, segmento, codigo_familia, familia, cod
 ('95', 'Terrenos, Edificios, Estructuras y Vías', '9514', 'Estructuras y edificios prefabricados', '951419', 'Edificios y estructuras prefabricados médicos', '95141903', 'Unidad odontológica'),
 ('95', 'Terrenos, Edificios, Estructuras y Vías', '9514', 'Estructuras y edificios prefabricados', '951419', 'Edificios y estructuras prefabricados médicos', '95141904', 'Unidades quirúrgicas');
 COMMIT;
-
--- Ofertas de ejemplo
-START TRANSACTION;
-
-INSERT INTO ofertas (consecutivo, objeto, descripcion, moneda, presupuesto, actividad_id, fecha_inicio, hora_inicio, fecha_cierre, hora_cierre, estado)
-VALUES
-  ('LIC-2024-001', 'Adquisicion de equipos de computo', 'Compra de computadoras portatiles y de escritorio para la oficina principal incluyendo accesorios.', 'COP', 125000000.00, 1, '2024-08-01', '08:00:00', '2024-08-15', '17:00:00', 'activo'),
-  ('LIC-2024-002', 'Servicios de limpieza institucional', 'Contratacion de servicios de aseo y desinfeccion para sedes administrativas.', 'COP', 45000000.00, 4900, '2024-09-01', '07:00:00', '2024-09-20', '16:00:00', 'activo'),
-  ('LIC-2024-003', 'Suministro de papeleria y utiles de oficina', 'Adquisicion de insumos de oficina para el periodo fiscal 2024-2025.', 'USD', 25000.00, 25000, '2024-10-05', '09:00:00', '2024-10-25', '18:00:00', 'activo');
-COMMIT;
-
--- Documentos de ejemplo asociados a ofertas
-START TRANSACTION;
-
-INSERT INTO ofertas_documentos (licitacion_id, titulo, descripcion, archivo)
-VALUES
-  (1, 'Terminos de Referencia', 'Documento con las especificaciones tecnicas y terminos de referencia de la licitacion.', 'docs/LIC-2024-001-terminos.pdf'),
-  (1, 'Presupuesto Detallado', 'Desglose del presupuesto asignado para la adquisicion de equipos.', 'docs/LIC-2024-001-presupuesto.xlsx'),
-  (2, 'Anexo Contractual', 'Formato del contrato modelo para los servicios de limpieza.', 'docs/LIC-2024-002-contrato.docx'),
-  (3, 'Invitacion Publica', 'Carta de invitacion dirigida a los proveedores registrados.', 'docs/LIC-2024-003-invitacion.pdf');
-COMMIT;
-
-SET FOREIGN_KEY_CHECKS = 1;

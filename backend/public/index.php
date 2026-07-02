@@ -44,6 +44,16 @@ if ($path === 'api/ofertas' && $method === 'GET') {
     $controller->update((int) $matches[1]);
 } elseif (preg_match('#^api/ofertas/(\d+)$#', $path, $matches) && $method === 'DELETE') {
     $controller->destroy((int) $matches[1]);
+} elseif (preg_match('#^api/ofertas/(\d+)/cancelar$#', $path, $matches) && $method === 'PUT') {
+    $controller->cancelar((int) $matches[1]);
+} elseif (preg_match('#^api/actividades/segmentos$#', $path, $matches) && $method === 'GET') {
+    $controller->segmentos();
+} elseif (preg_match('#^api/actividades/familias$#', $path, $matches) && $method === 'GET') {
+    $controller->familias();
+} elseif (preg_match('#^api/actividades/clases$#', $path, $matches) && $method === 'GET') {
+    $controller->clases();
+} elseif (preg_match('#^api/actividades/productos$#', $path, $matches) && $method === 'GET') {
+    $controller->productos();
 } elseif ($path === 'api/actividades' && $method === 'GET') {
     $controller->actividades();
 } else {

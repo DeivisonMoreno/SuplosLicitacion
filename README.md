@@ -1,11 +1,11 @@
 ﻿# Suplos Licitaciones
 
-Sistema de gestion de licitaciones. Permite crear, editar, consultar y exportar ofertas con carga de documentos adjuntos.
+Sistema de gestion de licitaciones.
 
 ## Stack
 
-- **Backend:** PHP 8.2+ con Eloquent ORM (illuminate/database), arquitectura MVC propia sin frameworks
-- **Frontend:** Vue 3 + TypeScript + Vite + TailwindCSS 4
+- **Backend:** PHP 8.2+ con Eloquent ORM
+- **Frontend:** Vue 3 + TypeScript + Vite + TailwindCSS 4 (Omiti Bootstrap 5.2 para dar una mejor visual del proyecto)
 - **Base de datos:** MySQL 8.0
 - **Exportacion:** PhpSpreadsheet (Excel)
 
@@ -54,10 +54,7 @@ Ejecutar el script `bd/suplos_licitaciones.sql` en MySQL Workbench o desde la te
 ```bash
 mysql -u root -p < bd/suplos_licitaciones.sql
 ```
-
-El script crea la base `suplos_licitaciones` con las tablas `actividades` (~49k registros UNSPSC), `ofertas` y `ofertas_documentos`.
-
-Si las credenciales de tu MySQL son distintas a `root` sin password, editar `backend/config/database.php`.
+Ejecuta los scripts de las tablas solicitadas con la informacion corresppondiente 
 
 ### 2. Backend
 
@@ -81,18 +78,6 @@ npm install
 npm run dev
 ```
 
-El frontend queda en `http://localhost:5173` y apunta al backend en `http://localhost:8080` via proxy configurado en `vite.config.ts`.
-
-Si el backend corre en otro puerto, ajustar `frontend/.env`:
-
 ```
-VITE_API_URL=http://localhost:TU_PUERTO/api
+VITE_API_URL=http://localhost:8080/api
 ```
-
-## Funcionalidades
-
-- CRUD completo de ofertas con generacion automatica de consecutivo `PO-0001-25`
-- Busqueda y filtrado por consecutivo, objeto y descripcion
-- Carga de documentos PDF/ZIP (max 10MB) con validacion MIME
-- Exportacion a Excel
-- Validaciones en frontend y backend

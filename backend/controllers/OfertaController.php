@@ -38,6 +38,10 @@ class OfertaController
             ->limit($perPage)
             ->get();
 
+        foreach ($items as $oferta) {
+            $this->sincronizarEstado($oferta);
+        }
+
         echo json_encode([
             'data' => $items,
             'meta' => [
@@ -73,7 +77,7 @@ class OfertaController
             'presupuesto' => $input['presupuesto'],
             'moneda' => $input['moneda'],
             'actividad_id' => $input['actividad_id'],
-            'estado' => $input['estado'] ?? 'activa',
+            'estado' => $input['estado'] ?? 'Activa',
         ]);
 
         http_response_code(201);
@@ -88,7 +92,29 @@ class OfertaController
             echo json_encode(['message' => 'Oferta no encontrada']);
             return;
         }
+        $this->sincronizarEstado($oferta);
         echo json_encode($oferta);
+    }
+
+    public function cancelar(int $id): void
+    {
+        $oferta = Oferta::find($id);
+        if (!$oferta) {
+            http_response_code(404);
+            echo json_encode(['message' => 'Oferta no encontrada']);
+            return;
+        }
+
+        if (strtolower((string) $oferta->estado) === 'cancelada') {
+            http_response_code(422);
+            echo json_encode(['errors' => ['estado' => ['La oferta ya esta cancelada.']]]);
+            return;
+        }
+
+        $oferta->estado = 'Cancelada';
+        $oferta->save();
+
+        echo json_encode($oferta->load('actividad'));
     }
 
     public function update(int $id): void
@@ -286,14 +312,26 @@ class OfertaController
 
     public function exportExcel(): void
     {
-        $ofertas = Oferta::select([
+        $query = Oferta::select([
             'consecutivo',
             'objeto',
             'descripcion',
             'fecha_inicio',
             'fecha_cierre',
             'estado',
-        ])->get();
+        ]);
+
+        if (!empty($_GET['consecutivo'])) {
+            $query->where('consecutivo', 'like', '%' . $_GET['consecutivo'] . '%');
+        }
+        if (!empty($_GET['objeto'])) {
+            $query->where('objeto', 'like', '%' . $_GET['objeto'] . '%');
+        }
+        if (!empty($_GET['descripcion'])) {
+            $query->where('descripcion', 'like', '%' . $_GET['descripcion'] . '%');
+        }
+
+        $ofertas = $query->orderBy('id', 'desc')->get();
 
         $spreadsheet = new Spreadsheet();
         $sheet = $spreadsheet->getActiveSheet();
@@ -331,6 +369,63 @@ class OfertaController
     {
         $actividades = Actividad::all();
         echo json_encode($actividades);
+    }
+
+    public function segmentos(): void
+    {
+        $segmentos = Actividad::selectRaw('codigo_segmento, MIN(segmento) as segmento')
+            ->groupBy('codigo_segmento', 'segmento')
+            ->orderBy('segmento')
+            ->get();
+        echo json_encode($segmentos);
+    }
+
+    public function familias(): void
+    {
+        $codigoSegmento = $_GET['codigo_segmento'] ?? null;
+        $query = Actividad::selectRaw('codigo_familia, MIN(familia) as familia')
+            ->groupBy('codigo_familia', 'familia')
+            ->orderBy('familia');
+        if ($codigoSegmento !== null && $codigoSegmento !== '') {
+            $query->where('codigo_segmento', $codigoSegmento);
+        }
+        echo json_encode($query->get());
+    }
+
+    public function clases(): void
+    {
+        $codigoFamilia = $_GET['codigo_familia'] ?? null;
+        $query = Actividad::selectRaw('codigo_clase, MIN(clase) as clase')
+            ->groupBy('codigo_clase', 'clase')
+            ->orderBy('clase');
+        if ($codigoFamilia !== null && $codigoFamilia !== '') {
+            $query->where('codigo_familia', $codigoFamilia);
+        }
+        echo json_encode($query->get());
+    }
+
+    public function productos(): void
+    {
+        $codigoClase = $_GET['codigo_clase'] ?? null;
+        $query = Actividad::select('id', 'codigo_producto', 'producto')
+            ->orderBy('producto');
+        if ($codigoClase !== null && $codigoClase !== '') {
+            $query->where('codigo_clase', $codigoClase);
+        }
+        echo json_encode($query->get());
+    }
+
+    private function sincronizarEstado($oferta): void
+    {
+        if (strtolower((string) $oferta->estado) !== 'activa' && strtolower((string) $oferta->estado) !== 'activo') {
+            return;
+        }
+
+        $hoy = date('Y-m-d');
+        if (!empty($oferta->fecha_cierre) && $oferta->fecha_cierre < $hoy) {
+            $oferta->estado = 'Cerrada';
+            $oferta->save();
+        }
     }
 
     private function getJsonInput(): array

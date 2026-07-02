@@ -97,8 +97,12 @@ const formatearMoneda = (valor: number, moneda: string) => {
 
 const estadoConfig: Record<string, { label: string; class: string }> = {
   Activa: { label: 'Activa', class: 'badge-success' },
+  activa: { label: 'Activa', class: 'badge-success' },
+  activo: { label: 'Activa', class: 'badge-success' },
   Cerrada: { label: 'Cerrada', class: 'badge-default' },
+  cerrada: { label: 'Cerrada', class: 'badge-default' },
   Cancelada: { label: 'Cancelada', class: 'badge-destructive' },
+  cancelada: { label: 'Cancelada', class: 'badge-destructive' },
 }
 
 onMounted(() => {
