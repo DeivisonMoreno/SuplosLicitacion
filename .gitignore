@@ -1,0 +1,47 @@
+﻿# Dependencies
+node_modules/
+vendor/
+
+# Build output
+dist/
+dist-ssr/
+
+# Environment files
+*.local
+.env.local
+.env.*.local
+
+# IDE
+.vscode/*
+!.vscode/extensions.json
+.idea/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+npm-debug.log*
+pnpm-debug.log*
+
+# Cache
+.eslintcache
+*.tsbuildinfo
+
+# PHP
+.phpunit.result.cache
+composer.lock
+
+# Uploads (optional: uncomment to ignore uploaded files)
+# backend/uploads/*
+# !backend/uploads/.gitkeep
+
+# Temporary files
+*.tmp
+*.temp
